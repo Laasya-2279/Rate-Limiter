@@ -51,13 +51,12 @@ Measured numbers for boundary bursts, accuracy, memory and speed come from
 
 | Step | Content |
 |---|---|
-| 1 (this step) | Interface, four in-memory algorithms, fake-clock tests incl. concurrency, comparison script, CI |
-| 2 | Redis backend with Lua scripts (atomic), real concurrency tests across processes, Redis server time |
+| 1 (done) | Interface, four in-memory algorithms, fake-clock tests incl. concurrency, comparison script, CI |
+| 2 (done) | Redis backend with Lua scripts (atomic), differential tests against the in-memory reference, multi-process test, Redis server time, error policy |
 | 3 | FastAPI middleware: per-endpoint and per-key limits, 429 and headers, fail-open vs fail-closed |
 | 4 | Integrate into the URL shortener, load test abuse traffic, write up trade-offs |
 
-## Open questions for step 2 and 3
+## Open questions for step 3
 
-- Use Redis `TIME` inside the Lua script instead of each app server's clock, to avoid clock skew.
-- Fail-open or fail-closed when Redis is unavailable, and per-endpoint overrides.
+- Fail-open or fail-closed per endpoint, and what the added latency is when Redis hangs (ADR-005).
 - How to key limits (IP, API key, both) and what to do behind proxies (`X-Forwarded-For` trust).

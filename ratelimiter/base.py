@@ -23,6 +23,8 @@ class Decision:
     remaining    whole units still available after this decision (never negative)
     retry_after  seconds until a request of the same cost would be allowed (0 when allowed)
     reset_after  seconds until the key's usage has fully reset
+    degraded     True when the backing store failed and this decision is the configured fallback
+                 (remaining/retry_after/reset_after are then not meaningful)
     """
 
     allowed: bool
@@ -30,6 +32,7 @@ class Decision:
     remaining: int
     retry_after: float
     reset_after: float
+    degraded: bool = False
 
     def headers(self) -> dict[str, str]:
         """HTTP headers for this decision. Retry-After is only present when blocked."""

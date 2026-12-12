@@ -2,9 +2,9 @@
 
 ![CI](https://github.com/Laasya-2279/rate-limiter/actions/workflows/ci.yml/badge.svg)
 
-A small, dependency-free rate-limiting library with four interchangeable algorithms, built to compare their
-trade-offs with tests and measurements. A Redis backend and FastAPI middleware come next, and the result plugs
-into the [URL shortener](https://github.com/Laasya-2279/url-shortener).
+A small rate-limiting library with four interchangeable algorithms and two backends (in-memory and Redis),
+built to compare trade-offs with tests and measurements. The core has no dependencies. FastAPI middleware comes
+next, and the result plugs into the [URL shortener](https://github.com/Laasya-2279/url-shortener).
 
 | Algorithm | Idea |
 |---|---|
@@ -28,13 +28,33 @@ else:
 print(decision.headers())                    # X-RateLimit-* and Retry-After
 ```
 
+## Redis backend
+
+Every decision is one atomic Lua script, so the limit holds across many processes and servers. In production
+the script reads Redis's own clock, so servers never disagree about time.
+
+```python
+import redis
+from ratelimiter import make_limiter
+
+limiter = make_limiter("token_bucket", limit=100, window=60, backend="redis",
+                       client=redis.Redis(host="localhost"), on_error="allow")   # fail-open
+decision = limiter.hit("api-key-123")
+if decision.degraded:
+    ...  # Redis failed and this is the fallback decision
+```
+
+`on_error` is `"allow"` (default, fail-open), `"deny"` (fail-closed) or `"raise"`. See ADR-004 and ADR-005.
+
 ## Develop
 
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
+docker compose up -d redis        # Redis tests are skipped when no server is reachable
 pytest -v
 python benchmarks/compare_algorithms.py
+python benchmarks/redis_throughput.py
 ```
 
 Tests use an injectable fake clock (`ratelimiter.testing.FakeClock`), so none of them sleep. They include
@@ -44,7 +64,7 @@ property-style checks of `retry_after` accuracy and a multi-threaded test that t
 
 - [x] Interface and four in-memory algorithms
 - [x] Fake-clock tests, concurrency test, comparison script, CI
-- [ ] Redis backend with Lua scripts
+- [x] Redis backend with Lua scripts, differential tests against the in-memory reference, multi-process test
 - [ ] FastAPI middleware (per-endpoint and per-key limits, 429 and headers)
 - [ ] Fail-open vs fail-closed behaviour, measured
 - [ ] Integration into the URL shortener with an abuse load test
