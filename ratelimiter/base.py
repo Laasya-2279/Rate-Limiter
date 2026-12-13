@@ -58,6 +58,7 @@ class Limiter(ABC):
     """
 
     limit: int
+    blocking = False  # True for limiters that do network I/O in hit(); middleware then offloads the call
 
     def __init__(self, clock: Clock = time.monotonic, gc_interval: float = 60.0):
         self._clock = clock

@@ -46,6 +46,21 @@ if decision.degraded:
 
 `on_error` is `"allow"` (default, fail-open), `"deny"` (fail-closed) or `"raise"`. See ADR-004 and ADR-005.
 
+## Protect a web app
+
+```python
+from ratelimiter import RateLimitMiddleware, Rule, by_header, by_ip, make_limiter
+
+app.add_middleware(RateLimitMiddleware, rules=[
+    Rule(make_limiter("sliding_counter", 10, 60), prefix="/items", methods={"POST"},
+         key=by_ip(trusted_proxies=["10.0.0.0/8"])),          # strict, per client IP
+    Rule(make_limiter("token_bucket", 100, 60), prefix="/", key=by_header("X-API-Key")),
+], exempt_paths=("/health",))
+```
+
+Pure ASGI, so it works with FastAPI, Starlette or any ASGI app. Blocked requests get `429` with `Retry-After` and
+`X-RateLimit-*` headers; if the limiter fails closed the response is `503`. See `examples/fastapi_app.py` and ADR-006.
+
 ## Develop
 
 ```bash
@@ -55,6 +70,7 @@ docker compose up -d redis        # Redis tests are skipped when no server is re
 pytest -v
 python benchmarks/compare_algorithms.py
 python benchmarks/redis_throughput.py
+python benchmarks/outage_latency.py
 ```
 
 Tests use an injectable fake clock (`ratelimiter.testing.FakeClock`), so none of them sleep. They include
@@ -65,8 +81,8 @@ property-style checks of `retry_after` accuracy and a multi-threaded test that t
 - [x] Interface and four in-memory algorithms
 - [x] Fake-clock tests, concurrency test, comparison script, CI
 - [x] Redis backend with Lua scripts, differential tests against the in-memory reference, multi-process test
-- [ ] FastAPI middleware (per-endpoint and per-key limits, 429 and headers)
-- [ ] Fail-open vs fail-closed behaviour, measured
+- [x] ASGI middleware (per-endpoint and per-key limits, tiers, trusted proxies, 429/503 and headers)
+- [x] Circuit breaker; fail-open vs fail-closed behaviour and the cost of a Redis hang, measured
 - [ ] Integration into the URL shortener with an abuse load test
 
 See `docs/design.md` for requirements and the algorithm comparison, and `docs/decisions/` for ADRs.

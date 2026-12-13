@@ -4,7 +4,8 @@ import pytest
 pytest.importorskip("redis")
 from redis.exceptions import ConnectionError as RedisConnectionError  # noqa: E402
 
-from ratelimiter import Decision, RedisLimiter, make_limiter  # noqa: E402
+from ratelimiter import CircuitBreaker, Decision, RedisLimiter, make_limiter  # noqa: E402
+from ratelimiter.redis_backend import BackendUnavailable  # noqa: E402
 from ratelimiter.testing import FakeClock  # noqa: E402
 
 
@@ -105,3 +106,59 @@ def test_each_algorithm_has_a_script():
         client = FakeClient(FakeScript())
         RedisLimiter(client, name, 5, 10.0)
         assert "ARGV[1]" in client.registered[0]
+
+
+# ---------------------------------------------------------------- circuit breaker
+
+def test_breaker_stops_calling_redis_after_repeated_failures():
+    script = FakeScript(error=RedisConnectionError("down"))
+    lim = limiter(script)                                   # default breaker: 3 failures
+    decisions = [lim.hit("a") for _ in range(50)]
+    assert len(script.calls) == 3                           # the other 47 never touched Redis
+    assert all(d.allowed and d.degraded for d in decisions)
+    assert lim.breaker.is_open
+
+
+def test_breaker_probes_and_recovers():
+    clock = FakeClock()
+    script = FakeScript(error=RedisConnectionError("down"))
+    lim = limiter(script, breaker=CircuitBreaker(failure_threshold=2, cooldown=5, clock=clock))
+    lim.hit("a")
+    lim.hit("a")
+    assert lim.breaker.is_open
+    script.error = None
+    script.result = [1, 4, "0", "0"]
+    assert lim.hit("a").degraded                            # still inside the cooldown
+    clock.advance(6)
+    d = lim.hit("a")                                        # the probe succeeds
+    assert d.allowed and not d.degraded
+    assert not lim.breaker.is_open
+
+
+def test_breaker_can_be_disabled():
+    script = FakeScript(error=RedisConnectionError("down"))
+    lim = limiter(script, breaker=False)
+    for _ in range(20):
+        lim.hit("a")
+    assert len(script.calls) == 20 and lim.breaker is None
+
+
+def test_open_breaker_with_raise_policy_raises_backend_unavailable():
+    clock = FakeClock()
+    script = FakeScript(error=RedisConnectionError("down"))
+    lim = limiter(script, on_error="raise", breaker=CircuitBreaker(failure_threshold=1, cooldown=5, clock=clock))
+    with pytest.raises(RedisConnectionError):
+        lim.hit("a")
+    with pytest.raises(BackendUnavailable):
+        lim.hit("a")
+
+
+def test_open_breaker_with_deny_policy_blocks():
+    lim = limiter(FakeScript(error=RedisConnectionError("down")), on_error="deny")
+    for _ in range(5):
+        d = lim.hit("a")
+    assert not d.allowed and d.degraded
+
+
+def test_redis_limiter_is_marked_blocking():
+    assert limiter(FakeScript()).blocking is True

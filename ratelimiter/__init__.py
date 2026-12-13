@@ -1,13 +1,16 @@
 from ratelimiter.base import Decision, Limiter
+from ratelimiter.breaker import CircuitBreaker
 from ratelimiter.factory import ALGORITHMS, make_limiter
 from ratelimiter.fixed_window import FixedWindow
+from ratelimiter.middleware import RateLimitMiddleware, Rule, TieredLimiter, by_header, by_ip
 from ratelimiter.sliding_counter import SlidingWindowCounter
 from ratelimiter.sliding_log import SlidingWindowLog
 from ratelimiter.token_bucket import TokenBucket
 
 __all__ = [
-    "ALGORITHMS", "Decision", "FixedWindow", "Limiter", "RedisLimiter", "SlidingWindowCounter",
-    "SlidingWindowLog", "TokenBucket", "make_limiter",
+    "ALGORITHMS", "CircuitBreaker", "Decision", "FixedWindow", "Limiter", "RateLimitMiddleware", "RedisLimiter",
+    "Rule", "SlidingWindowCounter", "SlidingWindowLog", "TieredLimiter", "TokenBucket", "by_header", "by_ip",
+    "make_limiter",
 ]
 
 

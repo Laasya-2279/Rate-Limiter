@@ -53,7 +53,7 @@ Measured numbers for boundary bursts, accuracy, memory and speed come from
 |---|---|
 | 1 (done) | Interface, four in-memory algorithms, fake-clock tests incl. concurrency, comparison script, CI |
 | 2 (done) | Redis backend with Lua scripts (atomic), differential tests against the in-memory reference, multi-process test, Redis server time, error policy |
-| 3 | FastAPI middleware: per-endpoint and per-key limits, 429 and headers, fail-open vs fail-closed |
+| 3 (done) | ASGI middleware: per-endpoint and per-key limits, tiers, trusted-proxy client IPs, 429/503 and headers, circuit breaker, measured outage cost |
 | 4 | Integrate into the URL shortener, load test abuse traffic, write up trade-offs |
 
 ## Open questions for step 3
